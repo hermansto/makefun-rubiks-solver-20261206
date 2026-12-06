@@ -112,6 +112,20 @@ export class Cube {
     return true;
   }
 
+  /** The cube that undoes this one (group inverse in the cubie model). */
+  inverted() {
+    const c = new Cube();
+    for (let i = 0; i < 8; i++) {
+      c.cp[this.cp[i]] = i;
+      c.co[this.cp[i]] = (3 - this.co[i]) % 3;
+    }
+    for (let i = 0; i < 12; i++) {
+      c.ep[this.ep[i]] = i;
+      c.eo[this.ep[i]] = this.eo[i] % 2;
+    }
+    return c;
+  }
+
   /** The facelet string (the header). */
   toFacelets() {
     const out = new Array(54);

@@ -16,9 +16,15 @@ for (const id of readdirSync(I).sort()) {
   const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
 
-  // Improve on the first solution the whole budget allows; a second, cheap pass with the
-  // first-solution driver only if the short one found nothing (never on the practice set).
+  // Improve on the first solution the whole budget allows, from two directions: the cube and
+  // its group inverse reach different search trajectories, so the shorter of the two wins.
+  // A second, cheap pass with the first-solution driver only if both found nothing.
   let { moves } = solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE });
+  const back = solve(cube.inverted(), { maxLength: 22, nodes: NODES_PER_INSTANCE });
+  if (back.moves) {
+    const bm = back.moves.map((m) => (((m / 3) | 0) * 3) + (m % 3 === 1 ? 1 : 2 - (m % 3))).reverse();
+    if (!moves || bm.length < moves.length) moves = bm;
+  }
   if (!moves) ({ moves } = solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE * 4, first: true }));
 
   mkdirSync(join(O, id), { recursive: true });
