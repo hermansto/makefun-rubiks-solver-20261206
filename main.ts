@@ -9,7 +9,7 @@ import { initTables, solve } from './two-phase/twophase.mjs';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const NODES_PER_INSTANCE = 20_000_000; // ponytail: 8 trajectories fit the 60 s wall at ~50 s; raise when the ensemble shrinks
+const NODES_PER_INSTANCE = 15_000_000; // ponytail: 8 trajectories at ~42 s leave the 60 s wall room for a slower sandbox; raise when the ensemble shrinks
 
 initTables();
 for (const id of readdirSync(I).sort()) {
