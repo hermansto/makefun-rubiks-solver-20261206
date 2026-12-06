@@ -4,28 +4,37 @@
 // baselines/two-phase; see two-phase/NOTICE.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Cube, moveName } from './two-phase/cube.mjs';
+import { Cube, moveName, rotation } from './two-phase/cube.mjs';
 import { initTables, solve } from './two-phase/twophase.mjs';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const NODES_PER_INSTANCE = 30_000_000;
+const NODES_PER_INSTANCE = 20_000_000; // ponytail: 8 trajectories fit the 60 s wall at ~50 s; raise when the ensemble shrinks
 
 initTables();
 for (const id of readdirSync(I).sort()) {
   const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
 
-  // Improve on the first solution the whole budget allows, from two directions: the cube and
-  // its group inverse reach different search trajectories, so the shorter of the two wins.
-  // A second, cheap pass with the first-solution driver only if both found nothing.
-  let { moves } = solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE });
-  const back = solve(cube.inverted(), { maxLength: 22, nodes: NODES_PER_INSTANCE });
-  if (back.moves) {
-    const bm = back.moves.map((m) => (((m / 3) | 0) * 3) + (m % 3 === 1 ? 1 : 2 - (m % 3))).reverse();
-    if (!moves || bm.length < moves.length) moves = bm;
+  // A best-of search over eight trajectories: the cube, its group inverse (work/inv_check.mjs)
+  // and six whole-cube rotations (work/rot_check.mjs, conjugations mapped back via map^-1) each
+  // walk a different search path, so the shortest solution wins. Node budgets, not clocks, keep
+  // it deterministic; the first-solution driver is the fallback when nothing found anything.
+  const invPow = (m: number) => (((m / 3) | 0) * 3) + (m % 3 === 1 ? 1 : 2 - (m % 3));
+  const shortest = (ms: number[] | null | undefined) => {
+    if (ms && ms.length > 0 && (moves === null || ms.length < moves.length)) moves = ms;
+  };
+  let moves: number[] | null = null;
+  shortest((solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE }) as { moves: number[] | null }).moves);
+  const inv = (solve(cube.inverted(), { maxLength: 22, nodes: NODES_PER_INSTANCE }) as { moves: number[] | null }).moves;
+  if (inv) shortest(inv.map(invPow).reverse());
+  for (const [axis, turns] of [['y', 1], ['y', 2], ['y', 3], ['x', 1], ['x', 2], ['x', 3]] as [string, number][]) {
+    const { map, conjugate } = rotation(axis, turns);
+    const g = Cube.fromFacelets(conjugate(cube.toFacelets()));
+    const ms = (solve(g, { maxLength: 22, nodes: NODES_PER_INSTANCE }) as { moves: number[] | null }).moves;
+    if (ms) shortest(ms.map((m: number) => map.indexOf((m / 3) | 0) * 3 + (m % 3)));
   }
-  if (!moves) ({ moves } = solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE * 4, first: true }));
+  if (moves === null) moves = (solve(cube, { maxLength: 22, nodes: NODES_PER_INSTANCE * 4, first: true }) as { moves: number[] | null }).moves ?? [];
 
   mkdirSync(join(O, id), { recursive: true });
   writeFileSync(join(O, id, 'solution.txt'), (moves ?? []).map(moveName).join(' ') + '\n');

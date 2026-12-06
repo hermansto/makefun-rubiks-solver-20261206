@@ -173,6 +173,40 @@ export class Cube {
   }
 }
 
+// Whole-cube rotations as conjugations of the facelet string (the header's net): permute the
+// stickers and relabel the colours so the centres stay put. A rotation maps a turn on face f to
+// a turn on map[f] (or its inverse direction; work/rot_check.mjs asserts which), so the search
+// ensemble can solve a rotated cube and map the solution back — a different rotation walks a
+// different search trajectory and may find a shorter solution.
+const FRAME = {
+  U: [[0, 1, 0], [0, 0, -1], [1, 0, 0]], R: [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
+  F: [[0, 0, 1], [0, 1, 0], [1, 0, 0]], D: [[0, -1, 0], [0, 0, 1], [1, 0, 0]],
+  L: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]], B: [[0, 0, -1], [0, 1, 0], [-1, 0, 0]],
+};
+const SPIN = { y: (p) => [p[2], p[1], -p[0]], x: (p) => [p[0], -p[2], p[1]] };
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const faceIdxOf = (n) => [...FACES].findIndex((f) => dot(FRAME[f][0], n) === 1);
+
+/** Rotation `axis` ('y' or 'x') by `turns` quarter turns. */
+export function rotation(axis, turns) {
+  const rot = (p) => { let q = p; for (let t = 0; t < turns % 4; t++) q = SPIN[axis](q); return q; };
+  const perm = new Array(54);
+  const map = [...FACES].map((f) => faceIdxOf(rot(FRAME[f][0])));
+  for (let i = 0; i < 6; i++) {
+    const [n, u, v] = FRAME[FACES[i]];
+    const [m, u2, v2] = FRAME[FACES[map[i]]];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const s = n.map((x, j) => x + (1 - r) * u[j] + (c - 1) * v[j]);
+      const o = rot(s).map((x, j) => x - m[j]);
+      perm[9 * map[i] + 3 * (1 - dot(o, u2)) + 1 + dot(o, v2)] = 9 * i + 3 * r + c;
+    }
+  }
+  return {
+    map,
+    conjugate: (s) => [...s].map((ch, k) => FACES[map[FACES.indexOf(s[perm[k]])]]).join(''),
+  };
+}
+
 /** The name of move number m: U, U2, U', R, ... */
 export const moveName = (m) => FACES[(m / 3) | 0] + ['', '2', "'"][m % 3];
 
