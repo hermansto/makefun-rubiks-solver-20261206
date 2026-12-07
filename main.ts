@@ -9,7 +9,7 @@ import { initTables, solve } from './two-phase/twophase.mjs';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const NODES_PER_INSTANCE = 10_000_000; // ponytail: trajectories exhaust by 15M anyway (same score at 20M/15M); raise if a draw ever needs more
+const NODES_PER_INSTANCE = 8_000_000; // ponytail: measured on the practice set — 8M scores 706394 in 17.5 s, 10M scores 712089 in 26.5 s (46% of the 60 s wall). Spend 2.5 s of score for a 3.4x wall margin, since a timeout earns nothing; raise only if a draw answers far faster than this one.
 
 initTables();
 for (const id of readdirSync(I).sort()) {
